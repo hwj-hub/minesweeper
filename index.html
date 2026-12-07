@@ -829,12 +829,15 @@ function MINE_ENGINE() {
     const safe = [], mine = [];
     const put = (u, k) => { if (!res[u]) { res[u] = k; (k === 1 ? safe : mine).push(u); } };
     let ex = null;
+    /* 설명(ex)은 안전한 칸이 나왔으면 안전 쪽 것을 준다 — 같은 단계에서 지뢰 칸이 먼저 걸려도
+       힌트가 그 지뢰 칸을 「안전(초록)」으로 짚지 않게 (exS 안전 · exM 지뢰, 종류마다 처음 찾은 것) */
+    let exS = null, exM = null;
     /* ① 숫자 하나: 남은 지뢰 0 → 나머지 모두 안전, 남은 지뢰 = 닫힌 칸 수 → 모두 지뢰 */
     for (const c of cs) {
-      if (c.r === 0) { for (const u of c.u) put(u, 1); if (!ex) ex = { lv: 1, kind: 'safe', src: [c.i], cells: c.u.slice(), r: c.r, n: c.u.length }; }
-      else if (c.r === c.u.length) { for (const u of c.u) put(u, 2); if (!ex) ex = { lv: 1, kind: 'mine', src: [c.i], cells: c.u.slice(), r: c.r, n: c.u.length }; }
+      if (c.r === 0) { for (const u of c.u) put(u, 1); if (!exS) exS = { lv: 1, kind: 'safe', src: [c.i], cells: c.u.slice(), r: c.r, n: c.u.length }; }
+      else if (c.r === c.u.length) { for (const u of c.u) put(u, 2); if (!exM) exM = { lv: 1, kind: 'mine', src: [c.i], cells: c.u.slice(), r: c.r, n: c.u.length }; }
     }
-    if (safe.length || mine.length) return { lv: 1, safe, mine, ex };
+    if (safe.length || mine.length) return { lv: 1, safe, mine, ex: safe.length ? exS : exM };
     /* ② 숫자 둘: 겹치는 칸에 들어갈 수 있는 지뢰 수의 범위로 겹치지 않는 칸을 가린다(1-1 · 1-2 · 1-2-1 무늬) */
     if (max >= 2 && cs.length > 1) {
       const cmap = new Map();
@@ -865,11 +868,14 @@ function MINE_ENGINE() {
           if (xmax === 0) found.push([I, 1]);
           for (const [cells, k] of found) {
             for (const x of cells) put(x, k);
-            if (!ex) ex = { lv: 2, kind: k === 1 ? 'safe' : 'mine', src: [A.i, B.i], cells: cells.slice(), ra: A.r, rb: B.r, a: A.u.slice(), b: B.u.slice(), shared: I.slice() };
+            if (k === 1 ? !exS : !exM) {
+              const e2 = { lv: 2, kind: k === 1 ? 'safe' : 'mine', src: [A.i, B.i], cells: cells.slice(), ra: A.r, rb: B.r, a: A.u.slice(), b: B.u.slice(), shared: I.slice() };
+              if (k === 1) exS = e2; else exM = e2;
+            }
           }
         }
       }
-      if (safe.length || mine.length) return { lv: 2, safe, mine, ex };
+      if (safe.length || mine.length) return { lv: 2, safe, mine, ex: safe.length ? exS : exM };
     }
     /* ③ 경우의 수(남은 지뢰 수 포함) */
     if (max >= 3) {
